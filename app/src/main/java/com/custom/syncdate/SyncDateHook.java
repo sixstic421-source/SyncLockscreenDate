@@ -1,8 +1,10 @@
 package com.custom.syncdate;
 
 import android.content.Context;
+import android.content.res.TypedArray;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,7 +29,7 @@ public class SyncDateHook implements IXposedHookLoadPackage {
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
         if (!lpparam.packageName.equals("com.android.systemui")) return;
 
-        // 1. Перехватываем попытки системы вернуть дате старый серый цвет или другой шрифт
+        // 1. Блокируем перезапись цвета и шрифта у даты
         XposedBridge.hookAllMethods(TextView.class, "setTextColor", new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
@@ -56,7 +58,7 @@ public class SyncDateHook implements IXposedHookLoadPackage {
             }
         });
 
-        // 2. Отслеживаем актуальный цвет и шрифт часов на экране блокировки
+        // 2. Хук на экран блокировки
         String[] rootClasses = {
                 "com.android.systemui.keyguard.ui.view.KeyguardRootView",
                 "com.android.systemui.shade.NotificationShadeWindowView"
@@ -100,7 +102,6 @@ public class SyncDateHook implements IXposedHookLoadPackage {
                 TextView clockTv = null;
                 float maxTextSize = 0f;
 
-                // Динамически находим текущие часы на экране блокировки
                 for (TextView tv : visibleTexts) {
                     if (tv.getTextSize() > largeThresholdPx && tv.getTextSize() > maxTextSize) {
                         maxTextSize = tv.getTextSize();
@@ -110,9 +111,9 @@ public class SyncDateHook implements IXposedHookLoadPackage {
 
                 if (clockTv == null) return true;
 
-                // Считываем живой цвет часов (адаптируется под любые обои, тему и циферблат)
-                int rawColor = clockTv.getCurrentTextColor();
-                int liveColor = Color.argb(255, Color.red(rawColor), Color.green(rawColor), Color.blue(rawColor));
+                // Читаем реальный цвет отрисовки из Paint часов, а при необходимости — живой акцент Material You (обоев)
+                int paintColor = (clockTv.getPaint() != null) ? clockTv.getPaint().getColor() : clockTv.getCurrentTextColor();
+                int liveColor = resolveLiveClockColor(clockTv.getContext(), paintColor);
                 Typeface liveFont = clockTv.getTypeface();
 
                 currentClockColor = liveColor;
@@ -120,7 +121,6 @@ public class SyncDateHook implements IXposedHookLoadPackage {
                     currentClockFont = liveFont;
                 }
 
-                // Применяем актуальный цвет и шрифт часов к дате на её родном месте
                 for (TextView tv : visibleTexts) {
                     if (tv == clockTv) continue;
                     if (tv.getTextSize() >= largeThresholdPx) continue;
@@ -136,6 +136,9 @@ public class SyncDateHook implements IXposedHookLoadPackage {
                         if (tv.getCurrentTextColor() != liveColor) {
                             tv.setTextColor(liveColor);
                         }
+                        if (tv.getPaint() != null && tv.getPaint().getColor() != liveColor) {
+                            tv.getPaint().setColor(liveColor);
+                        }
                         if (liveFont != null && tv.getTypeface() != liveFont) {
                             tv.setTypeface(liveFont);
                         }
@@ -148,6 +151,27 @@ public class SyncDateHook implements IXposedHookLoadPackage {
                 return true;
             }
         });
+    }
+
+    private int resolveLiveClockColor(Context ctx, int rawColor) {
+        int r = Color.red(rawColor);
+        int g = Color.green(rawColor);
+        int b = Color.blue(rawColor);
+        // Если в TextView/Paint часов хранится нейтрально-серый цвет (r == g == b и не чисто белый),
+        // берём живой акцентный цвет часов из системной палитры обоев (system_accent1_100)
+        if (Math.abs(r - g) < 6 && Math.abs(g - b) < 6 && r < 230) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                try {
+                    return ctx.getColor(android.R.color.system_accent1_100);
+                } catch (Throwable ignored) {
+                }
+            }
+            TypedArray ta = ctx.obtainStyledAttributes(new int[]{android.R.attr.colorPrimary});
+            int accent = ta.getColor(0, Color.WHITE);
+            ta.recycle();
+            return accent;
+        }
+        return Color.argb(255, r, g, b);
     }
 
     private void collectVisibleTextViews(View v, List<TextView> out) {
