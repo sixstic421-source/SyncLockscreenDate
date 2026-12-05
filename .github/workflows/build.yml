@@ -1,0 +1,136 @@
+name: Build SyncDate Module
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Accept Android SDK Licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+      - name: Generate Project Configs
+        run: |
+          mkdir -p app/src/main/res/values
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "SyncLockscreenDate"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.custom.syncdate'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.custom.syncdate"
+                  minSdk 31
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          dependencies {
+              compileOnly files('libs/xposed-api.jar')
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/arrays.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string-array name="xposed_scope">
+                  <item>com.android.systemui</item>
+              </string-array>
+          </resources>
+          EOF
+
+          echo "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgPGFwcGxpY2F0aW9uIGFuZHJvaWQ6bGFiZWw9IlN5bmMgTG9ja3NjcmVlbiBEYXRlIj4KICAgIDxtZXRhLWRhdGEgYW5kcm9pZDpuYW1lPSJ4cG9zZWRtb2R1bGUiIGFuZHJvaWQ6dmFsdWU9InRydWUiIC8+CiAgICA8bWV0YS1kYXRhIGFuZHJvaWQ6bmFtZT0ieHBvc2VkZGVzY3JpcHRpb24iIGFuZHJvaWQ6dmFsdWU9IlN5bmNzIGxvY2tzY3JlZW4gZGF0ZSBjb2xvciBhbmQgZm9udCB3aXRoIHRoZSBjbG9jayIgLz4KICAgIDxtZXRhLWRhdGEgYW5kcm9pZDpuYW1lPSJ4cG9zZWRtaW52ZXJzaW9uIiBhbmRyb2lkOnZhbHVlPSI5MyIgLz4KICAgIDxtZXRhLWRhdGEgYW5kcm9pZDpuYW1lPSJ4cG9zZWRzY29 BlIiBhbmRyb2lkOnJlc291cmNlPSJAYXJyYXkveHBvc2VkX3Njb3BlIiAvPgogIDwvYXBwbGljYXRpb24+CjwvbWFuaWZlc3Q+Cg==" | base64 -d > app/src/main/AndroidManifest.xml
+
+      - name: Setup Xposed Stubs
+        run: |
+          mkdir -p app/libs/de/robv/android/xposed/callbacks
+          cat << 'EOF' > app/libs/de/robv/android/xposed/IXposedHookLoadPackage.java
+          package de.robv.android.xposed;
+          import de.robv.android.xposed.callbacks.XC_LoadPackage;
+          public interface IXposedHookLoadPackage {
+              void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable;
+          }
+          EOF
+          cat << 'EOF' > app/libs/de/robv/android/xposed/XC_MethodHook.java
+          package de.robv.android.xposed;
+          public abstract class XC_MethodHook {
+              public static class MethodHookParam { public Object thisObject; public Object[] args; }
+              protected void beforeHookedMethod(MethodHookParam param) throws Throwable {}
+              protected void afterHookedMethod(MethodHookParam param) throws Throwable {}
+          }
+          EOF
+          cat << 'EOF' > app/libs/de/robv/android/xposed/XposedBridge.java
+          package de.robv.android.xposed;
+          import java.util.Set;
+          public class XposedBridge {
+              public static void log(String text) {}
+              public static void log(Throwable t) {}
+              public static Set<Object> hookAllMethods(Class<?> hookClass, String methodName, XC_MethodHook callback) { return null; }
+          }
+          EOF
+          cat << 'EOF' > app/libs/de/robv/android/xposed/XposedHelpers.java
+          package de.robv.android.xposed;
+          public class XposedHelpers {
+              public static Class<?> findClass(String className, ClassLoader classLoader) { return null; }
+          }
+          EOF
+          cat << 'EOF' > app/libs/de/robv/android/xposed/callbacks/XC_LoadPackage.java
+          package de.robv.android.xposed.callbacks;
+          public class XC_LoadPackage {
+              public static class LoadPackageParam { public String packageName; public ClassLoader classLoader; }
+          }
+          EOF
+          javac -d app/libs $(find app/libs -name "*.java")
+          jar cf app/libs/xposed-api.jar -C app/libs de
+          rm -rf app/libs/de
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+      - name: Build Debug APK
+        run: gradle :app:assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SyncLockscreenDate-Module
+          path: app/build/outputs/apk/debug/*.apk
