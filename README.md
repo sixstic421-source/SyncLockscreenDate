@@ -27,9 +27,9 @@
 
 ## 📸 Preview
 
-| Stock Lockscreen | With SyncLockscreenData |
-| :---: | :---: |
-| <img src="screenshot/before.jpg" width="240"/> | <img src="screenshot/after.jpg" width="240"/> |
+| Stock | Bold | Standard | Custom Color |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshot/stock.jpg" width="200"/> | <img src="screenshot/bold.jpg" width="200"/> | <img src="screenshot/standart.jpg" width="200"/> | <img src="screenshot/custom_color.jpg" width="200"/> |
 
 ---
 
