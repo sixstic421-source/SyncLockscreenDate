@@ -1,36 +1,62 @@
-# SyncLockScreenDate
+<div align="center">
 
-![Platform](https://shields.io)
-![Framework](https://shields.io)
-![LineageOS](https://shields.io)
+# BetterLinage
 
-An **LSPosed** module that automatically synchronizes the lock screen date's font weight and color with your lock screen clock style on LineageOS.
+**An all-in-one lightweight Xposed module bringing refined iOS-inspired aesthetics, adaptive vibrancy, and clean layout tweaks to AOSP & LineageOS without sacrificing performance.**
+
+`Android 12 – 17` • `LSPosed / Vector API` • `LineageOS 19.1 – 24` • `Status: Passing`
+
+</div>
+
+---
 
 ## ✨ Features
 
-- **Font Weight Sync:** Automatically matches thin, regular, or bold clock typography.
-- **Color Sync:** Adapts the date text color to match custom Material You / Monet clock colors.
-- **Seamless Integration:** Designed specifically to blend natively with the LineageOS lock screen.
+* **iOS 8 Centered Status Bar:**
+  * Rearranges status bar elements for a balanced layout: **centered clock**, **signal & Wi-Fi on the left**, and **battery on the right**.
+  * Automatically adapts text and icon tinting to light/dark wallpapers and system themes.
+* **Lockscreen Enhancements & iOS 16 Media Player:**
+  * **Clock & Date Sync:** Automatically matches the lockscreen date font and color with the main clock.
+  * **Clean Lockscreen:** Hides the bottom padlock / fingerprint entry icon (`device_entry_icon_view` & `lock_icon_view`) using `View.INVISIBLE` + zero alpha interception so `ConstraintLayout` notification bounds stay intact.
+  * **Expandable Album Art Player:** Compact frosted-glass player capsule on the lockscreen that smoothly expands into a large cover-art view with dynamic palette-based background tinting on tap.
+* **iOS 16 Adaptive Vibrancy Dock:**
+  * Transforms the stock launcher (`Trebuchet`) hotseat into a floating rounded dock supporting **3 to 5 icons**.
+  * **Zero-Lag Cached Luminance:** Analyzes bottom wallpaper brightness once upon wallpaper change to switch seamlessly between milky-white and deep-graphite glass tones with zero real-time GPU overhead.
+* **Instant Stock Fallback & Cross-Version Safety:**
+  * Built-in module settings UI with individual feature toggles and one-tap **SystemUI restart** to revert cleanly to stock LineageOS layout at any time.
+  * Dynamic resource resolution (`getIdentifier`) with safe fallback handlers across LineageOS 19.1 through 24.
 
-## 📸 Screenshots
+---
 
-| Thin Font | Bold Font | Custom Color |
+## 📸 Preview
+
+| Stock LineageOS | BetterLinage (Lockscreen) | BetterLinage (Home & Dock) |
 | :---: | :---: | :---: |
-| <img src="screenshots/thin.png" width="250" alt="Thin Font"> | <img src="screenshots/bold.png" width="250" alt="Bold Font"> | <img src="screenshots/custom-color.png" width="250" alt="Custom Color"> |
+| <img src="screenshot/stock.jpg" width="220"/> | <img src="screenshot/lockscreen.jpg" width="220"/> | <img src="screenshot/homescreen.jpg" width="220"/> |
 
-## 📋 Requirements
+---
 
-- **ROM:** LineageOS 19.1 – 24 (Android 12 – 17)
-- **Framework:** Rooted device with [LSPosed](https://github.com) installed
+## 📲 Installation
 
-## 🛠️ Installation
+1. Ensure **Magisk** (with Zygisk enabled) and **LSPosed** (or **Vector**) are installed on your device.
+2. Download the latest APK from the **Releases** page (or **Actions** build artifacts).
+3. Install the APK on your device.
+4. Open **LSPosed / Vector** → **Modules** → Enable **BetterLinage**.
+5. Make sure **`System UI` (`com.android.systemui`)** and **`Trebuchet` (`com.android.launcher3`)** are selected in the module scope.
+6. Reboot your device (or soft-reboot SystemUI).
 
-1. Download the latest APK from the [Releases](../../releases) page.
-2. Install the APK on your device.
-3. Open the **LSPosed Manager** and enable **SyncLockScreenDate**.
-4. Ensure **System UI** (`com.android.systemui`) is checked in the module scope.
-5. Reboot your device or restart System UI for changes to take effect.
+---
 
-## 🤝 Contributing
+## 🛠️ Building from Source
 
-Bug reports, feature requests, and pull requests are welcome! Feel free to open an issue if you encounter any problems on specific LineageOS versions.
+This repository uses **GitHub Actions** to compile the APK automatically on every push without requiring a local Android Studio setup.
+
+1. Fork this repository.
+2. Go to **Actions** → **Build BetterLinage Module** → **Run workflow**.
+3. Download `BetterLinage-Module` from the **Artifacts** section once the workflow completes.
+
+---
+
+<div align="center">
+<sub>Built for clean, high-performance AOSP / LineageOS setups.</sub>
+</div>
